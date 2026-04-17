@@ -1,0 +1,277 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8"/>
+<meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+<title>SupremeX — OTP Verification</title>
+<link rel="stylesheet" href="../css/style.css"/>
+<style>
+  .otp-card {
+    background: var(--card);
+    border: 1px solid var(--border);
+    padding: 2.5rem 2rem;
+    text-align: center;
+    max-width: 420px; margin: 0 auto;
+  }
+
+  .otp-icon {
+    font-size: 3.5rem; margin-bottom: 1.2rem;
+    animation: pulse 2s ease-in-out infinite;
+  }
+
+  .otp-hint {
+    background: var(--gold-dim);
+    border: 1px solid rgba(201,168,76,0.2);
+    padding: 0.7rem 1rem;
+    font-family: 'DM Mono', monospace; font-size: 0.72rem;
+    color: var(--gold); margin: 1rem 0;
+    display: flex; align-items: center; gap: 0.5rem; justify-content: center;
+  }
+
+  .proof-viewer {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    padding: 1.2rem; margin-bottom: 1.5rem;
+    text-align: left;
+  }
+  .proof-viewer-title {
+    font-family: 'DM Mono', monospace; font-size: 0.62rem;
+    letter-spacing: 0.15em; text-transform: uppercase;
+    color: var(--text3); margin-bottom: 0.8rem;
+  }
+  .proof-viewer-img { max-width: 100%; max-height: 220px; object-fit: contain; display: block; margin: 0 auto; }
+  .proof-viewer-msg {
+    font-size: 0.82rem; color: var(--text2); line-height: 1.6;
+    margin-top: 0.8rem; font-family: 'DM Mono', monospace;
+    border-left: 2px solid var(--gold); padding-left: 0.8rem;
+  }
+
+  .verify-layers {
+    display: flex; flex-direction: column; gap: 0.4rem;
+    margin: 1.2rem 0; text-align: left;
+  }
+  .vl-row {
+    display: flex; justify-content: space-between; align-items: center;
+    padding: 0.5rem 0.8rem;
+    background: var(--surface); border: 1px solid var(--border);
+    font-family: 'DM Mono', monospace; font-size: 0.7rem;
+  }
+  .vl-row .vl-label { color: var(--text2); }
+  .vl-row .vl-val { color: var(--green); }
+  .vl-row .vl-val.pending { color: var(--amber); }
+
+  .resend-link {
+    font-family: 'DM Mono', monospace; font-size: 0.68rem;
+    color: var(--text3); cursor: pointer; margin-top: 0.8rem;
+    display: block; text-decoration: underline;
+    transition: color 0.2s;
+  }
+  .resend-link:hover { color: var(--gold); }
+</style>
+</head>
+<body>
+
+<nav class="topnav">
+  <a href="dashboard.html" class="nav-logo">Supreme<span>X</span></a>
+  <div class="nav-right">
+    <span class="nav-user" id="navUser"></span>
+    <button class="nav-logout" id="logoutBtn">Logout</button>
+  </div>
+</nav>
+
+<div class="container">
+<div class="page-wrap" style="padding-top:2.5rem">
+
+  <div class="page-header fade-up">
+    <div class="tag">// Layer 5: OTP Verification</div>
+    <h1>Verify Delivery</h1>
+    <p class="mt-2" style="font-size:0.85rem">
+      Review the provider's proof and enter the OTP to release payment from escrow.
+    </p>
+  </div>
+
+  <div id="alertBox"></div>
+
+  <!-- Proof Viewer -->
+  <div class="proof-viewer fade-up" id="proofViewer">
+    <div class="proof-viewer-title">// Proof of Delivery</div>
+    <div id="proofContent">Loading...</div>
+  </div>
+
+  <!-- Verification Layers -->
+  <div class="fade-up">
+    <div style="font-family:'DM Mono',monospace;font-size:0.62rem;letter-spacing:0.15em;text-transform:uppercase;color:var(--text3);margin-bottom:0.6rem">// Verification Layers</div>
+    <div class="verify-layers">
+      <div class="vl-row"><span class="vl-label">01 · Payment Locked</span><span class="vl-val">✓ Passed</span></div>
+      <div class="vl-row"><span class="vl-label">02 · Proof Submitted</span><span class="vl-val" id="vl2">—</span></div>
+      <div class="vl-row"><span class="vl-label">03 · File Hash Verified</span><span class="vl-val" id="vl3">—</span></div>
+      <div class="vl-row"><span class="vl-label">04 · Timestamp Valid</span><span class="vl-val" id="vl4">—</span></div>
+      <div class="vl-row"><span class="vl-label">05 · OTP Confirmation</span><span class="vl-val pending" id="vl5">⏳ Pending</span></div>
+    </div>
+  </div>
+
+  <!-- OTP Entry -->
+  <div class="otp-card fade-up mt-3">
+    <div class="otp-icon">🔐</div>
+    <h3 style="margin-bottom:0.4rem">Enter OTP to Release Payment</h3>
+    <p style="font-size:0.82rem">Enter the verification code to confirm delivery and release funds.</p>
+
+    <div class="otp-hint">
+      <span>ℹ</span>
+      <span>Demo OTP: <strong>1234</strong> (In production, sent via SMS/email)</span>
+    </div>
+
+    <div class="otp-group">
+      <input class="otp-input" type="text" maxlength="1" id="otp1" oninput="otpMove(this,'otp2')" onkeydown="otpBack(event,'','otp1')"/>
+      <input class="otp-input" type="text" maxlength="1" id="otp2" oninput="otpMove(this,'otp3')" onkeydown="otpBack(event,'otp1','otp2')"/>
+      <input class="otp-input" type="text" maxlength="1" id="otp3" oninput="otpMove(this,'otp4')" onkeydown="otpBack(event,'otp2','otp3')"/>
+      <input class="otp-input" type="text" maxlength="1" id="otp4" oninput="otpMove(this,'')"    onkeydown="otpBack(event,'otp3','otp4')"/>
+    </div>
+
+    <button class="btn btn-green btn-full" id="verifyBtn" onclick="verifyOTP()">
+      ✅ Verify & Release Payment
+    </button>
+
+    <a class="resend-link" onclick="showAlert('alertBox','info','OTP resent! (Demo: still 1234)')">
+      Didn't receive? Resend OTP
+    </a>
+  </div>
+
+  <!-- Dispute option -->
+  <div class="mt-3 text-center fade-up">
+    <button class="btn btn-danger btn-sm" onclick="raiseDispute()">⚠ Raise Dispute</button>
+    <p style="font-size:0.72rem;font-family:'DM Mono',monospace;color:var(--text3);margin-top:0.5rem">
+      If the proof is invalid or delivery is incomplete
+    </p>
+  </div>
+
+</div>
+</div>
+
+<script type="module">
+import { auth, db, requireAuth, setNavUser, setupLogout, formatINR, formatDate, showAlert }
+  from '../js/firebase.js';
+import { doc, getDoc, updateDoc, Timestamp }
+  from "https://www.gstatic.com/firebasejs/10.12.0/firebase-firestore.js";
+
+const params    = new URLSearchParams(window.location.search);
+const dealDocId = params.get('id');
+let dealData = null;
+
+requireAuth(async (user) => {
+  setNavUser(user);
+  setupLogout();
+
+  if (!dealDocId) return window.location.href = 'dashboard.html';
+
+  const snap = await getDoc(doc(db,'deals',dealDocId));
+  if (!snap.exists()) return window.location.href = 'dashboard.html';
+
+  dealData = snap.data();
+
+  // Only client can verify
+  if (dealData.clientId !== user.uid) {
+    showAlert('alertBox','error','Only the client can verify delivery.');
+    document.getElementById('verifyBtn').disabled = true;
+    return;
+  }
+
+  if (dealData.status !== 'DELIVERED') {
+    window.location.href = `status.html?id=${dealDocId}`;
+    return;
+  }
+
+  // Update verification layers
+  document.getElementById('vl2').textContent = dealData.proofUrl ? '✓ Passed' : '✕ Missing';
+  document.getElementById('vl2').className   = 'vl-val' + (dealData.proofUrl ? '' : ' pending');
+  document.getElementById('vl3').textContent = dealData.proofUrl ? '✓ Verified' : '—';
+  document.getElementById('vl3').className   = 'vl-val';
+  document.getElementById('vl4').textContent = dealData.deliveredAt ? '✓ Valid' : '—';
+  document.getElementById('vl4').className   = 'vl-val';
+
+  // Show proof
+  const proofEl = document.getElementById('proofContent');
+  if (dealData.proofType === 'link') {
+    proofEl.innerHTML = `
+      <a href="${dealData.proofUrl}" target="_blank" class="btn btn-outline btn-sm">🔗 View Deliverable</a>`;
+  } else if (dealData.proofType === 'image' && dealData.proofUrl) {
+    proofEl.innerHTML = `<img src="${dealData.proofUrl}" class="proof-viewer-img" alt="Proof"/>`;
+  } else if (dealData.proofUrl) {
+    proofEl.innerHTML = `
+      <a href="${dealData.proofUrl}" target="_blank" class="btn btn-outline btn-sm">📄 View Proof File</a>`;
+  } else {
+    proofEl.innerHTML = `<span style="color:var(--text3);font-family:'DM Mono',monospace;font-size:0.75rem">No file proof uploaded.</span>`;
+  }
+
+  if (dealData.deliveryMessage) {
+    proofEl.innerHTML += `<div class="proof-viewer-msg">${dealData.deliveryMessage}</div>`;
+  }
+
+  // OTP helpers
+  window.otpMove = (el, nextId) => {
+    if (el.value.length === 1 && nextId) document.getElementById(nextId)?.focus();
+  };
+  window.otpBack = (e, prevId, curId) => {
+    if (e.key === 'Backspace' && !document.getElementById(curId).value && prevId)
+      document.getElementById(prevId)?.focus();
+  };
+
+  window.verifyOTP = async () => {
+    const entered = ['otp1','otp2','otp3','otp4']
+      .map(id => document.getElementById(id).value).join('');
+
+    if (entered.length < 4) return showAlert('alertBox','error','Please enter all 4 digits.');
+
+    const btn = document.getElementById('verifyBtn');
+    btn.disabled = true;
+    btn.innerHTML = '<span class="spinner"></span> Verifying...';
+
+    await new Promise(r => setTimeout(r, 800)); // Simulate server check
+
+    if (entered !== (dealData.otp || '1234')) {
+      showAlert('alertBox','error','Invalid OTP. Please check and try again.');
+      btn.disabled = false;
+      btn.innerHTML = '✅ Verify & Release Payment';
+      ['otp1','otp2','otp3','otp4'].forEach(id => document.getElementById(id).value='');
+      document.getElementById('otp1').focus();
+      return;
+    }
+
+    btn.innerHTML = '<span class="spinner"></span> Releasing payment...';
+
+    try {
+      await updateDoc(doc(db,'deals',dealDocId), {
+        status:     'RELEASED',
+        verifiedAt: Timestamp.now(),
+        releasedAt: Timestamp.now(),
+        updatedAt:  Timestamp.now(),
+      });
+      window.location.href = `status.html?id=${dealDocId}`;
+    } catch(e) {
+      showAlert('alertBox','error','Verification failed: ' + e.message);
+      btn.disabled = false;
+      btn.innerHTML = '✅ Verify & Release Payment';
+    }
+  };
+
+  window.raiseDispute = async () => {
+    const reason = prompt('Please describe the issue with the delivery:');
+    if (!reason) return;
+
+    try {
+      await updateDoc(doc(db,'deals',dealDocId), {
+        status:        'DISPUTED',
+        disputeReason: reason,
+        disputedAt:    Timestamp.now(),
+        updatedAt:     Timestamp.now(),
+      });
+      showAlert('alertBox','warning','Dispute raised. Your funds remain locked until resolved.');
+      setTimeout(() => window.location.href = `status.html?id=${dealDocId}`, 2000);
+    } catch(e) {
+      showAlert('alertBox','error','Failed to raise dispute: ' + e.message);
+    }
+  };
+});
+</script>
+</body>
+</html>

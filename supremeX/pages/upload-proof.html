@@ -1,0 +1,280 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8"/>
+<meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+<title>SupremeX — Upload Proof</title>
+<link rel="stylesheet" href="../css/style.css"/>
+<style>
+  .proof-types { display: grid; grid-template-columns: 1fr 1fr; gap: 0.5rem; margin-bottom: 1.5rem; }
+
+  .proof-type-btn {
+    padding: 1rem; background: var(--surface);
+    border: 1px solid var(--border);
+    color: var(--text2); cursor: pointer;
+    font-family: 'DM Mono', monospace; font-size: 0.7rem;
+    letter-spacing: 0.06em; text-transform: uppercase;
+    text-align: center; transition: all 0.2s;
+  }
+  .proof-type-btn .pti { font-size: 1.5rem; display: block; margin-bottom: 0.4rem; }
+  .proof-type-btn:hover { border-color: rgba(201,168,76,0.3); }
+  .proof-type-btn.active { border-color: var(--gold); background: var(--gold-dim); color: var(--gold); }
+
+  .upload-progress {
+    height: 4px; background: var(--border);
+    margin-top: 0.8rem; overflow: hidden;
+  }
+  .upload-progress-fill {
+    height: 100%;
+    background: linear-gradient(90deg, var(--gold), var(--gold-light));
+    width: 0; transition: width 0.3s;
+  }
+
+  .proof-url-input { display: none; }
+  .proof-url-input.show { display: block; }
+</style>
+</head>
+<body>
+
+<nav class="topnav">
+  <a href="dashboard.html" class="nav-logo">Supreme<span>X</span></a>
+  <div class="nav-right">
+    <span class="nav-user" id="navUser"></span>
+    <button class="nav-logout" id="logoutBtn">Logout</button>
+  </div>
+</nav>
+
+<div class="container">
+<div class="page-wrap" style="padding-top:2.5rem">
+
+  <div class="page-header fade-up">
+    <div class="tag">// Delivery Verification</div>
+    <h1>Upload Proof of Delivery</h1>
+    <p class="mt-2" style="font-size:0.85rem">
+      Provide evidence that you've delivered the service. Client will verify via OTP after reviewing.
+    </p>
+  </div>
+
+  <!-- Deal Info -->
+  <div class="card card-sm fade-up mb-3" id="dealInfo">
+    <div class="card-title">Deal Reference</div>
+    <div style="display:grid;grid-template-columns:1fr 1fr;gap:0.4rem">
+      <div>
+        <div style="font-family:'DM Mono',monospace;font-size:0.62rem;color:var(--text3)">DEAL ID</div>
+        <div style="font-family:'DM Mono',monospace;font-size:0.8rem;color:var(--gold)" id="dealIdDisp">—</div>
+      </div>
+      <div>
+        <div style="font-family:'DM Mono',monospace;font-size:0.62rem;color:var(--text3)">AMOUNT LOCKED</div>
+        <div style="font-family:'Syne',sans-serif;font-size:1rem;font-weight:700;color:var(--gold)" id="amountDisp">—</div>
+      </div>
+    </div>
+    <hr class="divider"/>
+    <div style="font-family:'DM Mono',monospace;font-size:0.78rem" id="titleDisp">—</div>
+  </div>
+
+  <div id="alertBox"></div>
+
+  <!-- Proof Type -->
+  <div class="fade-up">
+    <div class="card-title mb-2">Select Proof Type</div>
+    <div class="proof-types">
+      <button class="proof-type-btn active" onclick="selectProofType(this,'image')" id="ptImage">
+        <span class="pti">🖼</span>Screenshot / Image
+      </button>
+      <button class="proof-type-btn" onclick="selectProofType(this,'video')" id="ptVideo">
+        <span class="pti">🎥</span>Video Recording
+      </button>
+      <button class="proof-type-btn" onclick="selectProofType(this,'document')" id="ptDoc">
+        <span class="pti">📄</span>Document / PDF
+      </button>
+      <button class="proof-type-btn" onclick="selectProofType(this,'link')" id="ptLink">
+        <span class="pti">🔗</span>Live URL / Link
+      </button>
+    </div>
+  </div>
+
+  <!-- File Upload Zone -->
+  <div class="fade-up" id="fileUploadSection">
+    <div class="card-title mb-2">Upload File</div>
+    <div class="upload-zone" id="uploadZone">
+      <input type="file" id="proofFile" accept="image/*,video/*,.pdf" onchange="handleFileSelect(event)"/>
+      <div class="upload-icon">📂</div>
+      <div class="upload-label">Drag & drop or click to browse</div>
+      <div class="upload-sub">Images, videos, PDFs — max 10MB</div>
+    </div>
+    <div class="upload-progress" id="uploadProgress" style="display:none">
+      <div class="upload-progress-fill" id="progressFill"></div>
+    </div>
+    <div id="filePreview"></div>
+  </div>
+
+  <!-- URL input (for link type) -->
+  <div class="proof-url-input fade-up" id="urlSection">
+    <div class="field">
+      <label>Deliverable URL / Live Link</label>
+      <input type="url" id="proofUrl" placeholder="https://your-deliverable.com"/>
+    </div>
+    <div class="field">
+      <label>Notes (optional)</label>
+      <textarea id="proofNotes" placeholder="Additional notes about your delivery..."></textarea>
+    </div>
+  </div>
+
+  <!-- Delivery note -->
+  <div class="field fade-up mt-2" id="notesSection">
+    <label>Delivery Message to Client</label>
+    <textarea id="deliveryMessage" placeholder="Describe what you delivered and how to verify it..."></textarea>
+  </div>
+
+  <button class="btn btn-gold btn-full fade-up mt-3" id="submitBtn" onclick="submitProof()">
+    📦 Submit Proof & Mark as Delivered
+  </button>
+
+</div>
+</div>
+
+<script type="module">
+import { auth, db, storage, requireAuth, setNavUser, setupLogout, formatINR, showAlert }
+  from '../js/firebase.js';
+import { doc, getDoc, updateDoc, Timestamp }
+  from "https://www.gstatic.com/firebasejs/10.12.0/firebase-firestore.js";
+import { ref, uploadBytesResumable, getDownloadURL }
+  from "https://www.gstatic.com/firebasejs/10.12.0/firebase-storage.js";
+
+const params    = new URLSearchParams(window.location.search);
+const dealDocId = params.get('id');
+let selectedType = 'image';
+let selectedFile = null;
+let dealData = null;
+
+requireAuth(async (user) => {
+  setNavUser(user);
+  setupLogout();
+
+  if (!dealDocId) return window.location.href = 'dashboard.html';
+
+  const snap = await getDoc(doc(db,'deals',dealDocId));
+  if (!snap.exists()) return window.location.href = 'dashboard.html';
+
+  dealData = snap.data();
+
+  if (dealData.providerId !== user.uid) {
+    showAlert('alertBox','error','Only the assigned provider can upload proof.');
+    document.getElementById('submitBtn').disabled = true;
+    return;
+  }
+
+  if (dealData.status !== 'LOCKED') {
+    showAlert('alertBox','warning','This deal is not in LOCKED state. Current: ' + dealData.status);
+  }
+
+  document.getElementById('dealIdDisp').textContent = dealData.dealId || dealDocId;
+  document.getElementById('amountDisp').textContent  = formatINR(dealData.amount);
+  document.getElementById('titleDisp').textContent   = dealData.title;
+
+  window.selectProofType = (el, type) => {
+    selectedType = type;
+    document.querySelectorAll('.proof-type-btn').forEach(b => b.classList.remove('active'));
+    el.classList.add('active');
+    document.getElementById('fileUploadSection').style.display = type === 'link' ? 'none' : 'block';
+    const urlSec = document.getElementById('urlSection');
+    urlSec.classList.toggle('show', type === 'link');
+  };
+
+  window.handleFileSelect = (e) => {
+    const file = e.target.files[0];
+    if (!file) return;
+    if (file.size > 10 * 1024 * 1024) {
+      showAlert('alertBox','error','File too large. Max 10MB allowed.');
+      return;
+    }
+    selectedFile = file;
+    document.getElementById('filePreview').innerHTML = `
+      <div class="upload-preview">
+        <span>✓</span>
+        <span>${file.name} (${(file.size/1024/1024).toFixed(2)} MB)</span>
+      </div>`;
+  };
+
+  // Drag and drop
+  const zone = document.getElementById('uploadZone');
+  zone.addEventListener('dragover', e => { e.preventDefault(); zone.classList.add('dragging'); });
+  zone.addEventListener('dragleave', () => zone.classList.remove('dragging'));
+  zone.addEventListener('drop', e => {
+    e.preventDefault(); zone.classList.remove('dragging');
+    const file = e.dataTransfer.files[0];
+    if (file) {
+      selectedFile = file;
+      document.getElementById('filePreview').innerHTML = `
+        <div class="upload-preview"><span>✓</span><span>${file.name}</span></div>`;
+    }
+  });
+
+  window.submitProof = async () => {
+    const message = document.getElementById('deliveryMessage').value.trim();
+    const btn = document.getElementById('submitBtn');
+
+    let proofUrl = null;
+    let proofType = selectedType;
+
+    // Link type
+    if (selectedType === 'link') {
+      proofUrl = document.getElementById('proofUrl').value.trim();
+      if (!proofUrl) return showAlert('alertBox','error','Please enter a deliverable URL.');
+    } else {
+      if (!selectedFile) return showAlert('alertBox','error','Please select a file to upload.');
+    }
+
+    if (!message) return showAlert('alertBox','error','Please add a delivery message.');
+
+    btn.disabled = true;
+    btn.innerHTML = '<span class="spinner"></span> Uploading proof...';
+
+    try {
+      if (selectedFile) {
+        // Upload to Firebase Storage
+        const storageRef = ref(storage, `proofs/${dealDocId}/${Date.now()}_${selectedFile.name}`);
+        const uploadTask = uploadBytesResumable(storageRef, selectedFile);
+
+        await new Promise((resolve, reject) => {
+          uploadTask.on('state_changed',
+            (snapshot) => {
+              const pct = (snapshot.bytesTransferred / snapshot.totalBytes) * 100;
+              document.getElementById('uploadProgress').style.display = 'block';
+              document.getElementById('progressFill').style.width = pct + '%';
+              btn.innerHTML = `<span class="spinner"></span> Uploading ${Math.round(pct)}%...`;
+            },
+            reject,
+            async () => {
+              proofUrl = await getDownloadURL(uploadTask.snapshot.ref);
+              resolve();
+            }
+          );
+        });
+      }
+
+      await updateDoc(doc(db,'deals',dealDocId), {
+        status: 'DELIVERED',
+        proofUrl, proofType,
+        deliveryMessage: message,
+        deliveredAt: Timestamp.now(),
+        updatedAt:   Timestamp.now(),
+      });
+
+      showAlert('alertBox','success','Proof submitted! Waiting for client OTP verification.');
+      btn.innerHTML = '✓ Proof Submitted';
+
+      setTimeout(() => {
+        window.location.href = `status.html?id=${dealDocId}`;
+      }, 1500);
+
+    } catch(e) {
+      showAlert('alertBox','error','Upload failed: ' + e.message);
+      btn.disabled = false;
+      btn.innerHTML = '📦 Submit Proof & Mark as Delivered';
+    }
+  };
+});
+</script>
+</body>
+</html>

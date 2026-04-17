@@ -1,0 +1,203 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8"/>
+<meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+<title>SupremeX — Create Deal</title>
+<link rel="stylesheet" href="../css/style.css"/>
+<style>
+  .page-wrap { max-width: 560px; }
+
+  .terms-box {
+    background: var(--gold-dim2);
+    border: 1px solid rgba(201,168,76,0.15);
+    padding: 1.2rem;
+    margin-top: 1.5rem;
+  }
+  .terms-box p {
+    font-family: 'DM Mono', monospace;
+    font-size: 0.68rem; line-height: 1.8;
+    color: var(--text2); letter-spacing: 0.02em;
+  }
+  .terms-box p strong { color: var(--gold); }
+
+  .form-section {
+    border: 1px solid var(--border);
+    padding: 1.5rem;
+    margin-bottom: 1.2rem;
+    background: var(--card);
+  }
+  .form-section-title {
+    font-family: 'DM Mono', monospace;
+    font-size: 0.62rem; letter-spacing: 0.18em; text-transform: uppercase;
+    color: var(--text3); margin-bottom: 1.2rem;
+    display: flex; align-items: center; gap: 0.4rem;
+  }
+  .form-section-title::before { content: '//'; color: var(--gold); }
+</style>
+</head>
+<body>
+
+<nav class="topnav">
+  <a href="dashboard.html" class="nav-logo">Supreme<span>X</span></a>
+  <div class="nav-right">
+    <span class="nav-user" id="navUser"></span>
+    <button class="nav-logout" id="logoutBtn">Logout</button>
+  </div>
+</nav>
+
+<div class="container">
+  <div class="page-wrap" style="padding-top:2.5rem">
+
+    <div class="page-header fade-up">
+      <div class="tag">// New Transaction</div>
+      <h1>Create a Deal</h1>
+      <p class="mt-2" style="font-size:0.88rem">Define the terms. Payment will be locked in escrow until delivery is verified.</p>
+    </div>
+
+    <div id="alertBox"></div>
+
+    <!-- DEAL DETAILS -->
+    <div class="form-section fade-up">
+      <div class="form-section-title">Deal Details</div>
+
+      <div class="field">
+        <label>Deal Title</label>
+        <input type="text" id="title" placeholder="e.g. Logo Design for Startup"/>
+      </div>
+
+      <div class="field">
+        <label>Description</label>
+        <textarea id="description" placeholder="Describe what the provider needs to deliver..."></textarea>
+      </div>
+
+      <div class="field">
+        <label>Deadline</label>
+        <input type="date" id="deadline"/>
+      </div>
+    </div>
+
+    <!-- PAYMENT -->
+    <div class="form-section fade-up">
+      <div class="form-section-title">Payment Amount</div>
+      <div class="field">
+        <label>Amount (INR)</label>
+        <div class="amount-wrap">
+          <span class="amount-prefix">₹</span>
+          <input type="number" id="amount" placeholder="5000" min="1"/>
+        </div>
+      </div>
+    </div>
+
+    <!-- PROVIDER -->
+    <div class="form-section fade-up">
+      <div class="form-section-title">Service Provider</div>
+      <div class="field">
+        <label>Provider Email</label>
+        <input type="email" id="providerEmail" placeholder="provider@example.com"/>
+      </div>
+      <p style="font-size:0.75rem;color:var(--text3);font-family:'DM Mono',monospace;margin-top:0.3rem">
+        The provider must have a SupremeX account.
+      </p>
+    </div>
+
+    <!-- TERMS -->
+    <div class="terms-box fade-up">
+      <p>
+        By creating this deal, you agree that the payment will be <strong>locked in escrow</strong> and
+        only released after <strong>multi-layer verification</strong> is complete — including proof upload
+        and OTP confirmation. Disputes may be raised if verification fails.
+      </p>
+    </div>
+
+    <div class="mt-3 fade-up" style="display:flex;gap:0.8rem">
+      <a href="dashboard.html" class="btn btn-outline">← Cancel</a>
+      <button class="btn btn-gold" id="createBtn" onclick="createDeal()" style="flex:1">
+        Create Deal & Proceed to Payment
+      </button>
+    </div>
+
+  </div>
+</div>
+
+<script type="module">
+import { auth, db, requireAuth, setNavUser, setupLogout, genDealId, showAlert }
+  from '../js/firebase.js';
+import { collection, query, where, getDocs, addDoc, Timestamp }
+  from "https://www.gstatic.com/firebasejs/10.12.0/firebase-firestore.js";
+
+requireAuth((user) => {
+  setNavUser(user);
+  setupLogout();
+
+  // Set min date for deadline
+  const today = new Date().toISOString().split('T')[0];
+  document.getElementById('deadline').min = today;
+
+  window.createDeal = async () => {
+    const title    = document.getElementById('title').value.trim();
+    const desc     = document.getElementById('description').value.trim();
+    const deadline = document.getElementById('deadline').value;
+    const amount   = parseFloat(document.getElementById('amount').value);
+    const provEmail= document.getElementById('providerEmail').value.trim().toLowerCase();
+    const btn      = document.getElementById('createBtn');
+
+    if (!title || !desc || !deadline || !amount || !provEmail)
+      return showAlert('alertBox','error','Please fill in all fields.');
+    if (isNaN(amount) || amount <= 0)
+      return showAlert('alertBox','error','Enter a valid amount.');
+    if (provEmail === user.email.toLowerCase())
+      return showAlert('alertBox','error','You cannot be both client and provider.');
+
+    btn.disabled = true;
+    btn.innerHTML = '<span class="spinner"></span> Looking up provider...';
+
+    // Find provider by email
+    const usersQ = query(collection(db,'users'), where('email','==', provEmail));
+    const usersSnap = await getDocs(usersQ);
+
+    if (usersSnap.empty) {
+      showAlert('alertBox','error','Provider not found. They must have a SupremeX account.');
+      btn.disabled = false;
+      btn.innerHTML = 'Create Deal & Proceed to Payment';
+      return;
+    }
+
+    const providerDoc = usersSnap.docs[0];
+    const providerId  = providerDoc.id;
+    const providerData= providerDoc.data();
+
+    btn.innerHTML = '<span class="spinner"></span> Creating deal...';
+
+    try {
+      const dealId = genDealId();
+      const docRef = await addDoc(collection(db,'deals'), {
+        dealId,
+        title, description: desc, deadline, amount,
+        clientId:    user.uid,
+        clientEmail: user.email,
+        providerId,
+        providerEmail: provEmail,
+        providerName: providerData.name || provEmail,
+        participants: [user.uid, providerId],
+        status:       'PENDING',
+        createdAt:    Timestamp.now(),
+        updatedAt:    Timestamp.now(),
+        otp:          '1234', // Simulated OTP
+        proofUrl:     null,
+        proofType:    null,
+        disputeReason: null,
+      });
+
+      // Go to payment page
+      window.location.href = `payment.html?id=${docRef.id}`;
+    } catch(e) {
+      showAlert('alertBox','error','Failed to create deal: ' + e.message);
+      btn.disabled = false;
+      btn.innerHTML = 'Create Deal & Proceed to Payment';
+    }
+  };
+});
+</script>
+</body>
+</html>

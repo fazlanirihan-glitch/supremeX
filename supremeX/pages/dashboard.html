@@ -1,0 +1,216 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8"/>
+<meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+<title>SupremeX — Dashboard</title>
+<link rel="stylesheet" href="../css/style.css"/>
+<style>
+  .dash-header {
+    padding: 2.5rem 0 2rem;
+    border-bottom: 1px solid var(--border);
+    margin-bottom: 2.5rem;
+  }
+  .dash-greeting {
+    font-family: 'DM Mono', monospace;
+    font-size: 0.68rem; color: var(--text3);
+    letter-spacing: 0.12em; text-transform: uppercase;
+    margin-bottom: 0.4rem;
+  }
+  .dash-title { font-size: clamp(1.5rem, 3vw, 2rem); margin-bottom: 0.4rem; }
+  .dash-role {
+    font-family: 'DM Mono', monospace;
+    font-size: 0.7rem; color: var(--text2);
+  }
+
+  .deals-header {
+    display: flex; justify-content: space-between; align-items: center;
+    margin-bottom: 1.2rem;
+  }
+  .deals-header h3 {
+    font-family: 'DM Mono', monospace;
+    font-size: 0.7rem; letter-spacing: 0.15em; text-transform: uppercase;
+    color: var(--text2);
+  }
+
+  .deals-list { display: flex; flex-direction: column; gap: 1px; background: var(--border); border: 1px solid var(--border); }
+
+  .tabs-row {
+    display: flex; gap: 0; margin-bottom: 1.5rem;
+    border-bottom: 1px solid var(--border);
+  }
+  .tab-btn {
+    padding: 0.7rem 1.4rem;
+    font-family: 'DM Mono', monospace; font-size: 0.68rem;
+    letter-spacing: 0.1em; text-transform: uppercase;
+    background: none; border: none; color: var(--text3); cursor: pointer;
+    border-bottom: 2px solid transparent; transition: all 0.2s;
+    margin-bottom: -1px;
+  }
+  .tab-btn.active { color: var(--gold); border-bottom-color: var(--gold); }
+
+  .deals-panel { display: none; }
+  .deals-panel.active { display: block; }
+</style>
+</head>
+<body>
+
+<!-- NAV -->
+<nav class="topnav">
+  <a href="dashboard.html" class="nav-logo">Supreme<span>X</span></a>
+  <div class="nav-right">
+    <span class="nav-user" id="navUser"></span>
+    <button class="nav-logout" id="logoutBtn">Logout</button>
+  </div>
+</nav>
+
+<div class="container">
+
+  <div class="dash-header fade-up">
+    <div class="dash-greeting">// Welcome back</div>
+    <h1 class="dash-title">Dashboard</h1>
+    <span class="dash-role" id="userRole"></span>
+  </div>
+
+  <!-- STATS -->
+  <div class="stat-row fade-up" id="statsRow">
+    <div class="stat-box">
+      <div class="stat-box-num" id="statTotal">—</div>
+      <div class="stat-box-label">Total Deals</div>
+    </div>
+    <div class="stat-box">
+      <div class="stat-box-num" id="statLocked">—</div>
+      <div class="stat-box-label">Locked</div>
+    </div>
+    <div class="stat-box">
+      <div class="stat-box-num" id="statReleased">—</div>
+      <div class="stat-box-label">Released</div>
+    </div>
+  </div>
+
+  <!-- TABS & DEALS -->
+  <div class="fade-up">
+    <div class="deals-header">
+      <h3>// Transactions</h3>
+      <a href="create-deal.html" class="btn btn-gold btn-sm">+ New Deal</a>
+    </div>
+
+    <div class="tabs-row">
+      <button class="tab-btn active" onclick="switchTab('all')">All</button>
+      <button class="tab-btn" onclick="switchTab('as-client')">As Client</button>
+      <button class="tab-btn" onclick="switchTab('as-provider')">As Provider</button>
+    </div>
+
+    <div id="alertBox"></div>
+    <div id="loading" class="flex-center" style="padding:3rem"><div class="spinner"></div></div>
+
+    <div class="deals-panel active" id="panel-all">
+      <div class="deals-list" id="list-all"></div>
+    </div>
+    <div class="deals-panel" id="panel-as-client">
+      <div class="deals-list" id="list-as-client"></div>
+    </div>
+    <div class="deals-panel" id="panel-as-provider">
+      <div class="deals-list" id="list-as-provider"></div>
+    </div>
+  </div>
+
+</div>
+
+<script type="module">
+import { auth, db, requireAuth, setNavUser, setupLogout, formatINR, formatDate, STATUS }
+  from '../js/firebase.js';
+import {
+  collection, query, where, or, getDocs, orderBy
+} from "https://www.gstatic.com/firebasejs/10.12.0/firebase-firestore.js";
+
+requireAuth(async (user) => {
+  setNavUser(user);
+  setupLogout();
+
+  // Get user role from Firestore
+  const { getDoc, doc } = await import("https://www.gstatic.com/firebasejs/10.12.0/firebase-firestore.js");
+  const userDoc = await getDoc(doc(db,'users',user.uid));
+  const userData = userDoc.exists() ? userDoc.data() : {};
+  document.getElementById('userRole').textContent =
+    `Role: ${userData.role || 'user'} · ${user.email}`;
+
+  // Fetch deals where user is client OR provider
+  const dealsRef = collection(db,'deals');
+  const q = query(dealsRef,
+    where('participants','array-contains', user.uid),
+    orderBy('createdAt','desc')
+  );
+
+  let deals = [];
+  try {
+    const snap = await getDocs(q);
+    snap.forEach(d => deals.push({ id: d.id, ...d.data() }));
+  } catch(e) {
+    console.error(e);
+  }
+
+  document.getElementById('loading').style.display = 'none';
+
+  // Stats
+  document.getElementById('statTotal').textContent = deals.length;
+  document.getElementById('statLocked').textContent = deals.filter(d=>d.status==='LOCKED'||d.status==='DELIVERED'||d.status==='VERIFYING').length;
+  document.getElementById('statReleased').textContent = deals.filter(d=>d.status==='RELEASED').length;
+
+  const renderList = (containerId, filtered) => {
+    const el = document.getElementById(containerId);
+    if (!filtered.length) {
+      el.innerHTML = `
+        <div class="empty-state">
+          <div class="empty-icon">📋</div>
+          <div class="empty-title">No deals yet</div>
+          <div class="empty-sub">// Start by creating a new deal</div>
+        </div>`;
+      return;
+    }
+
+    el.innerHTML = filtered.map(d => {
+      const s = STATUS[d.status] || STATUS.PENDING;
+      const isClient = d.clientId === user.uid;
+      return `
+        <a class="deal-card" href="status.html?id=${d.id}">
+          <div class="deal-card-top">
+            <div>
+              <div class="deal-card-id">${d.dealId || d.id}</div>
+              <div class="deal-card-title">${escHtml(d.title)}</div>
+            </div>
+            <span class="badge ${s.badge}">${s.label}</span>
+          </div>
+          <div class="deal-card-desc">${escHtml(d.description||'')}</div>
+          <div class="deal-card-bottom">
+            <div class="deal-card-amount">${formatINR(d.amount)}</div>
+            <span style="font-family:'DM Mono',monospace;font-size:0.65rem;color:var(--text3)">
+              ${isClient ? '👤 You are Client' : '🛠 You are Provider'} · ${formatDate(d.createdAt)}
+            </span>
+          </div>
+        </a>`;
+    }).join('');
+  };
+
+  renderList('list-all', deals);
+  renderList('list-as-client', deals.filter(d=>d.clientId===user.uid));
+  renderList('list-as-provider', deals.filter(d=>d.providerId===user.uid));
+
+  window._currentTab = 'all';
+});
+
+window.switchTab = (tab) => {
+  document.querySelectorAll('.tab-btn').forEach(b => {
+    b.classList.toggle('active', b.textContent.toLowerCase().replace(/\s+/g,'-')===tab||
+      (tab==='all'&&b.textContent==='All'));
+  });
+  document.querySelectorAll('.deals-panel').forEach(p => p.classList.remove('active'));
+  document.getElementById(`panel-${tab}`).classList.add('active');
+};
+
+function escHtml(s) {
+  return String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;');
+}
+</script>
+</body>
+</html>

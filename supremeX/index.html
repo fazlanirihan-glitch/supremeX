@@ -1,0 +1,387 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8"/>
+<meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+<title>SupremeX — Login</title>
+<link rel="stylesheet" href="css/style.css"/>
+<style>
+  .auth-wrap {
+    display: grid; grid-template-columns: 1fr 1fr;
+    min-height: 100vh;
+  }
+
+  /* ── LEFT PANEL ── */
+  .auth-left {
+    background: var(--deep);
+    border-right: 1px solid var(--border);
+    padding: 3rem;
+    display: flex; flex-direction: column;
+    justify-content: space-between;
+    position: relative; overflow: hidden;
+  }
+
+  .auth-left-grid {
+    position: absolute; inset: 0;
+    background-image:
+      linear-gradient(rgba(201,168,76,0.04) 1px, transparent 1px),
+      linear-gradient(90deg, rgba(201,168,76,0.04) 1px, transparent 1px);
+    background-size: 48px 48px;
+    mask-image: radial-gradient(ellipse 80% 70% at 30% 50%, black, transparent);
+  }
+
+  .auth-left-glow {
+    position: absolute;
+    width: 400px; height: 400px;
+    background: radial-gradient(circle, rgba(201,168,76,0.08) 0%, transparent 70%);
+    top: 40%; left: 30%; transform: translate(-50%,-50%);
+    pointer-events: none;
+  }
+
+  .auth-brand { position: relative; z-index: 1; }
+  .auth-brand-logo {
+    font-family: 'Syne', sans-serif;
+    font-size: 1.5rem; font-weight: 800; letter-spacing: -0.02em;
+  }
+  .auth-brand-logo span { color: var(--gold); }
+
+  .auth-tagline { position: relative; z-index: 1; }
+  .auth-tagline h2 {
+    font-size: clamp(1.8rem, 3vw, 2.4rem);
+    line-height: 1.2; margin-bottom: 1rem;
+  }
+  .auth-tagline h2 em {
+    font-style: normal; color: var(--gold);
+  }
+  .auth-tagline p { font-size: 0.9rem; line-height: 1.7; max-width: 320px; }
+
+  .auth-steps { position: relative; z-index: 1; }
+  .auth-step {
+    display: flex; align-items: center; gap: 0.8rem;
+    padding: 0.6rem 0;
+    border-bottom: 1px solid var(--border);
+    font-family: 'DM Mono', monospace; font-size: 0.72rem;
+    color: var(--text2);
+  }
+  .auth-step:last-child { border-bottom: none; }
+  .auth-step-num {
+    width: 22px; height: 22px;
+    background: var(--gold-dim); border: 1px solid rgba(201,168,76,0.3);
+    display: flex; align-items: center; justify-content: center;
+    font-size: 0.6rem; color: var(--gold); flex-shrink: 0;
+  }
+
+  /* ── RIGHT PANEL ── */
+  .auth-right {
+    display: flex; align-items: center; justify-content: center;
+    padding: 2rem;
+  }
+
+  .auth-box { width: 100%; max-width: 380px; }
+
+  .auth-tabs {
+    display: flex;
+    border: 1px solid var(--border);
+    margin-bottom: 2rem;
+    background: var(--surface);
+  }
+
+  .auth-tab {
+    flex: 1; padding: 0.7rem;
+    font-family: 'DM Mono', monospace;
+    font-size: 0.7rem; letter-spacing: 0.1em; text-transform: uppercase;
+    background: none; border: none;
+    color: var(--text3); cursor: pointer;
+    transition: all 0.2s;
+  }
+  .auth-tab.active {
+    background: var(--gold-dim);
+    color: var(--gold);
+    border-bottom: 2px solid var(--gold);
+  }
+
+  .auth-form { display: none; }
+  .auth-form.active { display: block; animation: fadeUp 0.3s ease both; }
+
+  .form-title {
+    font-family: 'Syne', sans-serif;
+    font-size: 1.5rem; font-weight: 700;
+    margin-bottom: 0.4rem;
+  }
+  .form-sub {
+    font-family: 'DM Mono', monospace;
+    font-size: 0.7rem; color: var(--text3);
+    margin-bottom: 1.8rem; letter-spacing: 0.05em;
+  }
+
+  .role-select { display: flex; gap: 0.5rem; margin-bottom: 1.2rem; }
+  .role-btn {
+    flex: 1; padding: 0.7rem;
+    background: var(--surface); border: 1px solid var(--border);
+    color: var(--text2); cursor: pointer;
+    font-family: 'DM Mono', monospace; font-size: 0.7rem;
+    letter-spacing: 0.08em; text-transform: uppercase;
+    transition: all 0.2s;
+  }
+  .role-btn.active { border-color: var(--gold); color: var(--gold); background: var(--gold-dim); }
+
+  .divider-text {
+    display: flex; align-items: center; gap: 1rem;
+    margin: 1.2rem 0;
+    font-family: 'DM Mono', monospace; font-size: 0.65rem; color: var(--text3);
+  }
+  .divider-text::before, .divider-text::after {
+    content: ''; flex: 1; height: 1px; background: var(--border);
+  }
+
+  @media (max-width: 768px) {
+    .auth-wrap { grid-template-columns: 1fr; }
+    .auth-left { display: none; }
+  }
+</style>
+</head>
+<body>
+<div class="auth-wrap">
+
+  <!-- LEFT PANEL -->
+  <div class="auth-left">
+    <div class="auth-left-grid"></div>
+    <div class="auth-left-glow"></div>
+
+    <div class="auth-brand fade-up">
+      <div class="auth-brand-logo">Supreme<span>X</span></div>
+    </div>
+
+    <div class="auth-tagline fade-up">
+      <h2>Trust No One.<br/><em>Trust the System.</em></h2>
+      <p>Multi-layer verified escrow for secure transactions between unknown parties. Your payment is locked until every proof layer passes.</p>
+    </div>
+
+    <div class="auth-steps fade-up">
+      <div class="auth-step"><div class="auth-step-num">1</div>Client creates deal & locks payment</div>
+      <div class="auth-step"><div class="auth-step-num">2</div>Provider delivers & uploads proof</div>
+      <div class="auth-step"><div class="auth-step-num">3</div>Client verifies with OTP</div>
+      <div class="auth-step"><div class="auth-step-num">4</div>System releases payment</div>
+    </div>
+  </div>
+
+  <!-- RIGHT PANEL -->
+  <div class="auth-right">
+    <div class="auth-box fade-up">
+
+      <div class="auth-tabs">
+        <button class="auth-tab active" onclick="switchTab('login')">Login</button>
+        <button class="auth-tab" onclick="switchTab('signup')">Sign Up</button>
+      </div>
+
+      <div id="alertBox"></div>
+
+      <!-- LOGIN FORM -->
+      <div class="auth-form active" id="loginForm">
+        <div class="form-title">Welcome back</div>
+        <div class="form-sub">// Enter your credentials to continue</div>
+
+        <div class="field">
+          <label>Email Address</label>
+          <input type="email" id="loginEmail" placeholder="you@example.com"/>
+        </div>
+        <div class="field">
+          <label>Password</label>
+          <input type="password" id="loginPassword" placeholder="••••••••"/>
+        </div>
+
+        <button class="btn btn-gold btn-full" id="loginBtn" onclick="handleLogin()">
+          Enter SupremeX
+        </button>
+      </div>
+
+      <!-- SIGNUP FORM -->
+      <div class="auth-form" id="signupForm">
+        <div class="form-title">Create account</div>
+        <div class="form-sub">// Join as a client or service provider</div>
+
+        <div class="field">
+          <label>I am a...</label>
+          <div class="role-select">
+            <button class="role-btn active" id="roleClient" onclick="selectRole('client')">👤 Client</button>
+            <button class="role-btn" id="roleProvider" onclick="selectRole('provider')">🛠 Provider</button>
+          </div>
+        </div>
+
+        <div class="field">
+          <label>Full Name</label>
+          <input type="text" id="signupName" placeholder="John Doe"/>
+        </div>
+        <div class="field">
+          <label>Email Address</label>
+          <input type="email" id="signupEmail" placeholder="you@example.com"/>
+        </div>
+        <div class="field">
+          <label>Password</label>
+          <input type="password" id="signupPassword" placeholder="Min 6 characters"/>
+        </div>
+
+        <button class="btn btn-gold btn-full" id="signupBtn" onclick="handleSignup()">
+          Create Account
+        </button>
+      </div>
+
+    </div>
+  </div>
+</div>
+
+<script type="module">
+import { auth, db, showAlert } from './js/firebase.js';
+import {
+  createUserWithEmailAndPassword,
+  signInWithEmailAndPassword,
+  onAuthStateChanged
+} from "https://www.gstatic.com/firebasejs/10.12.0/firebase-auth.js";
+import { doc, setDoc, getDoc }
+  from "https://www.gstatic.com/firebasejs/10.12.0/firebase-firestore.js";
+
+// Redirect if already logged in
+onAuthStateChanged(auth, user => {
+  if (user) window.location.href = 'pages/dashboard.html';
+});
+
+let selectedRole = 'client';
+
+window.switchTab = (tab) => {
+  document.querySelectorAll('.auth-tab').forEach((t,i) => {
+    t.classList.toggle('active', (tab==='login' && i===0) || (tab==='signup' && i===1));
+  });
+  document.getElementById('loginForm').classList.toggle('active', tab==='login');
+  document.getElementById('signupForm').classList.toggle('active', tab==='signup');
+};
+
+window.selectRole = (role) => {
+  selectedRole = role;
+  document.getElementById('roleClient').classList.toggle('active', role==='client');
+  document.getElementById('roleProvider').classList.toggle('active', role==='provider');
+};
+
+window.handleLogin = async () => {
+  const email = document.getElementById('loginEmail').value.trim();
+  const pass  = document.getElementById('loginPassword').value;
+  const btn   = document.getElementById('loginBtn');
+
+  if (!email || !pass) return showAlert('alertBox','error','Please fill in all fields.');
+
+  btn.disabled = true;
+  btn.innerHTML = '<span class="spinner"></span> Authenticating...';
+
+  try {
+    await 
+    auth.signInWithEmailAndPassword(email, pass);
+    window.location.href = 'pages/dashboard.html';
+  } catch(e) {
+    const msgs = {
+      'auth/invalid-credential': 'Invalid email or password.',
+      'auth/user-not-found': 'No account found. Please sign up.',
+      'auth/wrong-password': 'Incorrect password.',
+      'auth/too-many-requests': 'Too many attempts. Try again later.'
+    };
+    showAlert('alertBox','error', msgs[e.code] || e.message);
+    btn.disabled = false;
+    btn.innerHTML = 'Enter SupremeX';
+  }
+};
+
+window.handleSignup = async () => {
+  const name  = document.getElementById('signupName').value.trim();
+  const email = document.getElementById('signupEmail').value.trim();
+  const pass  = document.getElementById('signupPassword').value;
+  const btn   = document.getElementById('signupBtn');
+
+  if (!name || !email || !pass) return showAlert('alertBox','error','Please fill in all fields.');
+  if (pass.length < 6) return showAlert('alertBox','error','Password must be at least 6 characters.');
+
+  btn.disabled = true;
+  btn.innerHTML = '<span class="spinner"></span> Creating account...';
+
+  try {
+    const cred = await createUserWithEmailAndPassword(auth, email, pass);
+    await setDoc(doc(db,'users', cred.user.uid), {
+      name, email, role: selectedRole,
+      createdAt: new Date().toISOString()
+    });
+    window.location.href = 'pages/dashboard.html';
+  } catch(e) {
+    const msgs = {
+      'auth/email-already-in-use': 'Email already in use. Please login.',
+      'auth/invalid-email': 'Invalid email address.',
+      'auth/weak-password': 'Password is too weak.'
+    };
+    showAlert('alertBox','error', msgs[e.code] || e.message);
+    btn.disabled = false;
+    btn.innerHTML = 'Create Account';
+  }
+};
+</script>
+</body>
+</html>
+<script>
+function handleLogin() {
+    const email = document.getElementById("loginEmail").value;
+    const password = document.getElementById("loginPassword").value;
+
+    if (email && password) {
+        alert("Login Successful 🚀");
+        window.location.href = "pages/dashboard.html";
+    } else {
+        alert("Please enter email & password");
+    }
+}
+</script>
+<!-- Firebase CDN -->
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script>
+
+<script>
+  // Firebase config (PASTE YOURS HERE)
+  // Import the functions you need from the SDKs you need
+import { initializeApp } from "firebase/app";
+import { getAnalytics } from "firebase/analytics";
+// TODO: Add SDKs for Firebase products that you want to use
+// https://firebase.google.com/docs/web/setup#available-libraries
+
+// Your web app's Firebase configuration
+// For Firebase JS SDK v7.20.0 and later, measurementId is optional
+const firebaseConfig = {
+  apiKey: "AIzaSyAGVRcCFahhT0B8H6SGMrtAicShrr1HxBY",
+  authDomain: "supremex-c7764.firebaseapp.com",
+  projectId: "supremex-c7764",
+  storageBucket: "supremex-c7764.firebasestorage.app",
+  messagingSenderId: "895782620056",
+  appId: "1:895782620056:web:d718998782d32ba00eb9ed",
+  measurementId: "G-886PEVBPGH"
+};
+
+// Initialize Firebase
+const app = initializeApp(firebaseConfig);
+const analytics = getAnalytics(app);
+  // Initialize Firebase
+  firebase.initializeApp(firebaseConfig);
+  const auth = firebase.auth();
+
+  // UPDATE your login function
+  function handleLogin() {
+    const email = document.getElementById("loginEmail").value;
+    const password = document.getElementById("loginPassword").value;
+
+    if (!email || !password) {
+      alert("Please enter email & password");
+      return;
+    }
+
+    auth.signInWithEmailAndPassword(email, password)
+      .then(() => {
+        alert("Login Success 🚀");
+        window.location.href = "pages/dashboard.html";
+      })
+      .catch((error) => {
+        alert(error.message);
+      });
+  }
+</script>

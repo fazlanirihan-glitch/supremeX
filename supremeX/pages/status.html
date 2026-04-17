@@ -1,0 +1,293 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8"/>
+<meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+<title>SupremeX — Deal Status</title>
+<link rel="stylesheet" href="../css/style.css"/>
+<style>
+  .status-hero {
+    background: var(--card);
+    border: 1px solid var(--border);
+    padding: 2rem;
+    margin-bottom: 1.5rem;
+    position: relative; overflow: hidden;
+  }
+  .status-hero::before {
+    content: '';
+    position: absolute; top: 0; left: 0; right: 0; height: 3px;
+    background: linear-gradient(90deg, var(--gold), var(--gold-light), var(--gold));
+  }
+  .status-amount {
+    font-family: 'Syne', sans-serif;
+    font-size: 3rem; font-weight: 800;
+    color: var(--gold); line-height: 1;
+    margin: 0.8rem 0;
+  }
+
+  .status-grid {
+    display: grid; grid-template-columns: 1fr 1fr;
+    gap: 1px; background: var(--border);
+    border: 1px solid var(--border); margin-bottom: 1.5rem;
+  }
+  .sg-cell {
+    background: var(--card); padding: 1rem 1.2rem;
+  }
+  .sg-label {
+    font-family: 'DM Mono', monospace; font-size: 0.6rem;
+    letter-spacing: 0.12em; text-transform: uppercase; color: var(--text3);
+    margin-bottom: 0.3rem;
+  }
+  .sg-val {
+    font-family: 'DM Mono', monospace; font-size: 0.82rem; color: var(--text);
+  }
+
+  /* Timeline */
+  .timeline-wrap {
+    border: 1px solid var(--border); background: var(--card); padding: 1.5rem;
+    margin-bottom: 1.5rem;
+  }
+
+  /* Released celebration */
+  .released-banner {
+    background: var(--green-dim);
+    border: 1px solid rgba(34,197,94,0.25);
+    padding: 2rem; text-align: center; margin-bottom: 1.5rem;
+  }
+
+  /* Action buttons area */
+  .actions-area {
+    display: flex; flex-direction: column; gap: 0.6rem;
+  }
+
+  /* Dispute banner */
+  .dispute-banner {
+    background: var(--red-dim);
+    border: 1px solid rgba(239,68,68,0.25);
+    padding: 1.2rem; margin-bottom: 1.5rem;
+  }
+  .dispute-banner p { font-family: 'DM Mono', monospace; font-size: 0.78rem; }
+</style>
+</head>
+<body>
+
+<nav class="topnav">
+  <a href="dashboard.html" class="nav-logo">Supreme<span>X</span></a>
+  <div class="nav-right">
+    <span class="nav-user" id="navUser"></span>
+    <button class="nav-logout" id="logoutBtn">Logout</button>
+  </div>
+</nav>
+
+<div class="container">
+<div class="page-wrap" style="padding-top:2.5rem;max-width:580px">
+
+  <div style="margin-bottom:1.5rem;display:flex;align-items:center;gap:1rem">
+    <a href="dashboard.html" style="font-family:'DM Mono',monospace;font-size:0.68rem;color:var(--text3);text-decoration:none">← Back</a>
+    <div class="tag" style="font-family:'DM Mono',monospace;font-size:0.65rem;letter-spacing:0.2em;text-transform:uppercase;color:var(--gold)">
+      // Deal Tracker
+    </div>
+  </div>
+
+  <div id="alertBox"></div>
+  <div id="loading" class="flex-center" style="padding:4rem"><div class="spinner"></div></div>
+  <div id="content" style="display:none"></div>
+
+</div>
+</div>
+
+<script type="module">
+import { auth, db, requireAuth, setNavUser, setupLogout, formatINR, formatDate, STATUS }
+  from '../js/firebase.js';
+import { doc, getDoc, onSnapshot }
+  from "https://www.gstatic.com/firebasejs/10.12.0/firebase-firestore.js";
+
+const params    = new URLSearchParams(window.location.search);
+const dealDocId = params.get('id');
+let currentUser = null;
+
+requireAuth(async (user) => {
+  currentUser = user;
+  setNavUser(user);
+  setupLogout();
+
+  if (!dealDocId) return window.location.href = 'dashboard.html';
+
+  // Live updates via onSnapshot
+  onSnapshot(doc(db,'deals',dealDocId), (snap) => {
+    document.getElementById('loading').style.display = 'none';
+    document.getElementById('content').style.display = 'block';
+
+    if (!snap.exists()) {
+      document.getElementById('content').innerHTML = `<div class="alert alert-error">Deal not found.</div>`;
+      return;
+    }
+
+    renderDeal(snap.data(), user);
+  });
+});
+
+function renderDeal(d, user) {
+  const isClient   = d.clientId === user.uid;
+  const isProvider = d.providerId === user.uid;
+  const s = STATUS[d.status] || STATUS.PENDING;
+  const content = document.getElementById('content');
+
+  // ── Build timeline steps ──
+  const steps = [
+    {
+      label: 'Deal Created',
+      desc: `By ${d.clientEmail}`,
+      time: formatDate(d.createdAt),
+      done: true,
+    },
+    {
+      label: 'Payment Locked',
+      desc: formatINR(d.amount) + ' held in escrow',
+      time: d.paymentLockedAt ? formatDate(d.paymentLockedAt) : null,
+      done: ['LOCKED','DELIVERED','VERIFYING','RELEASED','DISPUTED'].includes(d.status),
+    },
+    {
+      label: 'Proof Delivered',
+      desc: d.proofType ? `Via ${d.proofType}` : 'Waiting for provider...',
+      time: d.deliveredAt ? formatDate(d.deliveredAt) : null,
+      done: ['DELIVERED','VERIFYING','RELEASED'].includes(d.status),
+    },
+    {
+      label: 'OTP Verified',
+      desc: 'Client confirmed delivery',
+      time: d.verifiedAt ? formatDate(d.verifiedAt) : null,
+      done: d.status === 'RELEASED',
+    },
+    {
+      label: 'Payment Released',
+      desc: `To ${d.providerEmail}`,
+      time: d.releasedAt ? formatDate(d.releasedAt) : null,
+      done: d.status === 'RELEASED',
+    },
+  ];
+
+  const timelineHTML = steps.map((s, i) => {
+    const isDone   = s.done;
+    const isActive = !s.done && (i === 0 || steps[i-1].done);
+    const dotClass = isDone ? 'tl-dot-done' : (isActive ? 'tl-dot-active' : 'tl-dot-pending');
+    const icon     = isDone ? '✓' : (isActive ? '●' : String(i+1));
+    return `
+      <div class="tl-step">
+        <div class="tl-dot ${dotClass}">${icon}</div>
+        <div class="tl-content">
+          <h4>${s.label}</h4>
+          <p>${s.desc}</p>
+          ${s.time ? `<p style="font-family:'DM Mono',monospace;font-size:0.65rem;color:var(--text3);margin-top:0.2rem">${s.time}</p>` : ''}
+        </div>
+      </div>`;
+  }).join('');
+
+  // ── Action buttons ──
+  let actionsHTML = '';
+
+  if (d.status === 'PENDING' && isClient) {
+    actionsHTML = `<a href="payment.html?id=${dealDocId}" class="btn btn-gold">💳 Make Payment</a>`;
+  }
+  if (d.status === 'LOCKED' && isProvider) {
+    actionsHTML = `<a href="upload-proof.html?id=${dealDocId}" class="btn btn-gold">📦 Upload Proof of Delivery</a>`;
+  }
+  if (d.status === 'DELIVERED' && isClient) {
+    actionsHTML = `
+      <a href="otp-verify.html?id=${dealDocId}" class="btn btn-green">🔐 Verify & Release Payment</a>
+      <button class="btn btn-danger btn-sm" onclick="raiseDispute()">⚠ Raise Dispute</button>`;
+  }
+  if (d.status === 'LOCKED' && isClient) {
+    actionsHTML = `<p style="font-family:'DM Mono',monospace;font-size:0.75rem;color:var(--text2)">⏳ Waiting for provider to deliver and upload proof...</p>`;
+  }
+  if (d.status === 'DELIVERED' && isProvider) {
+    actionsHTML = `<p style="font-family:'DM Mono',monospace;font-size:0.75rem;color:var(--text2)">⏳ Waiting for client to verify OTP and release payment...</p>`;
+  }
+
+  // ── Released banner ──
+  const releasedBanner = d.status === 'RELEASED' ? `
+    <div class="released-banner fade-in">
+      <div class="success-check">✅</div>
+      <h2 style="margin-bottom:0.5rem">Payment Released!</h2>
+      <p style="font-size:0.9rem">${formatINR(d.amount)} has been released to <strong>${d.providerEmail}</strong></p>
+      <p style="font-family:'DM Mono',monospace;font-size:0.7rem;color:var(--text3);margin-top:0.5rem">
+        Transaction completed · ${formatDate(d.releasedAt)}
+      </p>
+    </div>` : '';
+
+  // ── Disputed banner ──
+  const disputeBanner = d.status === 'DISPUTED' ? `
+    <div class="dispute-banner">
+      <p style="color:var(--red);font-weight:600;margin-bottom:0.3rem">⚠ Dispute Raised</p>
+      <p>${d.disputeReason || 'No reason provided'}</p>
+      <p style="color:var(--text3);margin-top:0.5rem;font-size:0.7rem">Funds remain locked until dispute is resolved.</p>
+    </div>` : '';
+
+  content.innerHTML = `
+    ${releasedBanner}
+    ${disputeBanner}
+
+    <!-- STATUS HERO -->
+    <div class="status-hero fade-up">
+      <div style="display:flex;justify-content:space-between;align-items:flex-start">
+        <div>
+          <div style="font-family:'DM Mono',monospace;font-size:0.62rem;color:var(--text3);letter-spacing:0.1em;text-transform:uppercase">
+            ${d.dealId || dealDocId}
+          </div>
+          <h2 style="margin:0.4rem 0">${esc(d.title)}</h2>
+        </div>
+        <span class="badge ${s.badge}">${s.label}</span>
+      </div>
+      <div class="status-amount">${formatINR(d.amount)}</div>
+      <p style="font-size:0.82rem;color:var(--text2)">${esc(d.description||'')}</p>
+    </div>
+
+    <!-- DETAILS GRID -->
+    <div class="status-grid fade-up">
+      <div class="sg-cell">
+        <div class="sg-label">Client</div>
+        <div class="sg-val">${esc(d.clientEmail)}</div>
+      </div>
+      <div class="sg-cell">
+        <div class="sg-label">Provider</div>
+        <div class="sg-val">${esc(d.providerEmail)}</div>
+      </div>
+      <div class="sg-cell">
+        <div class="sg-label">Deadline</div>
+        <div class="sg-val">${d.deadline || '—'}</div>
+      </div>
+      <div class="sg-cell">
+        <div class="sg-label">Your Role</div>
+        <div class="sg-val">${isClient ? '👤 Client' : isProvider ? '🛠 Provider' : 'Observer'}</div>
+      </div>
+    </div>
+
+    <!-- TIMELINE -->
+    <div class="timeline-wrap fade-up">
+      <div class="card-title" style="margin-bottom:1.2rem">Transaction Timeline</div>
+      <div class="timeline">${timelineHTML}</div>
+    </div>
+
+    <!-- ACTIONS -->
+    <div class="actions-area fade-up">
+      ${actionsHTML}
+    </div>
+  `;
+
+  window.raiseDispute = async () => {
+    const { updateDoc, Timestamp } = await import("https://www.gstatic.com/firebasejs/10.12.0/firebase-firestore.js");
+    const reason = prompt('Describe the issue:');
+    if (!reason) return;
+    await updateDoc(doc(db,'deals',dealDocId), {
+      status: 'DISPUTED', disputeReason: reason,
+      disputedAt: Timestamp.now(), updatedAt: Timestamp.now(),
+    });
+  };
+}
+
+function esc(s) {
+  return String(s||'').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;');
+}
+</script>
+</body>
+</html>
