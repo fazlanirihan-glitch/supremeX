@@ -204,7 +204,7 @@ requireAuth(async (user) => {
   }
 
   if (dealData.deliveryMessage) {
-    proofEl.innerHTML += `<div class="proof-viewer-msg">${dealData.deliveryMessage}</div>`;
+    proofEl.innerHTML += `<div class="proof-viewer-msg">${escapeHTML(dealData.deliveryMessage)}</div>`;
   }
 
   // OTP helpers

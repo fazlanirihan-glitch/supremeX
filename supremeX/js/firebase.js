@@ -113,3 +113,25 @@ export const STATUS = {
   RELEASED:  { label: 'Payment Released',badge: 'badge-green',  icon: '✅' },
   DISPUTED:  { label: 'Disputed',        badge: 'badge-red',    icon: '⚠' },
 };
+
+// XSS Protection: Escapes untrusted user input before rendering to DOM
+export function escapeHTML(str) {
+  if (str === null || str === undefined) return '';
+  return String(str)
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;')
+    .replace(/'/g, '&#039;');
+}
+
+// XSS Protection Helper
+export function escapeHTML(str) {
+  if (str === null || str === undefined) return '';
+  return String(str)
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;')
+    .replace(/'/g, '&#039;');
+}
